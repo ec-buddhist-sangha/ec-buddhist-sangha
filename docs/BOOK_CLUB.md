@@ -40,7 +40,7 @@ The reading comes from the same date lookup; other meetings retain their usual l
   their meeting ends at 19:30 Central, including when the page stays open.
   The source data retains past readings.
 
-The data records the reading schedule for MN 1–110 through December 7,
+The data records the reading schedule for MN 1–110 through December 14,
 2028, independently of Zoom's scheduled occurrences. Extend the data when
 readings for the remaining 42 suttas are planned. The calendar recurrence has no end-date field;
 pause it at the end of the scheduled run unless more dates have been added.
@@ -48,6 +48,9 @@ If a session is canceled, moved, or assigned a different reading, update
 the calendar and this data together. The personal-room link stays the same.
 This is a published schedule, not a live
 Zoom API integration. It requires no credentials or additional service.
+
+Thanksgiving, November 26, 2026 is skipped. MN 4 moves to December 3,
+and all subsequent readings move one week later, retaining 19:00–19:30 Central.
 
 Dates were copied from the Zoom occurrence schedule. Titles/readings follow
 [Clear Mountain's schedule](https://docs.google.com/spreadsheets/d/1fVLmb0mch8JPsx8TSC3ji_k_0WPlbLd_dCyUVh_iwjI/edit?gid=1953073236),

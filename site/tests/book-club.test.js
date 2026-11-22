@@ -11,6 +11,10 @@ test('next reading stays visible during the meeting, then advances at its end', 
   assert.equal(nextMeeting(data.meetings, Date.parse('2026-11-06T01:15:00Z')).n, 1);
   assert.equal(nextMeeting(data.meetings, Date.parse('2026-11-06T01:29:59Z')).n, 1);
   assert.equal(nextMeeting(data.meetings, Date.parse('2026-11-06T01:30:00Z')).n, 2);
+  const afterThanksgiving = nextMeeting(data.meetings, Date.parse('2026-11-22T12:00:00Z'));
+  assert.equal(afterThanksgiving.n, 4);
+  assert.equal(afterThanksgiving.date, 'Dec 3, 2026');
+  assert.equal(data.meetings[4].date, 'Dec 10, 2026');
   assert.equal(nextMeeting(data.meetings, Date.parse(data.meetings.at(-1).end)), null);
   assert.equal(nextMeeting([], Date.now()), null);
 });
