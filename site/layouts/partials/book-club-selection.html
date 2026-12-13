@@ -1,0 +1,27 @@
+{{ range .club.books }}
+  {{ $dates := slice }}
+  {{ range .dates }}
+    {{ $end := time.AsTime (printf "%sT19:30:00" .) "America/Chicago" }}
+    {{ if $end.After now }}{{ $dates = $dates | append $end }}{{ end }}
+  {{ end }}
+  {{ if $dates }}
+  <section data-book-club-selection class="{{ if $.compact }}sm:w-1/2{{ else }}mt-8 bg-white rounded-2xl border border-sangha-gold/30 shadow-sm p-6{{ end }}">
+    <div class="flex gap-5 items-center">
+      <img src="{{ .cover | relURL }}" alt="" class="{{ if $.compact }}w-20{{ else }}w-20 sm:w-36{{ end }} h-auto rounded shadow-sm flex-shrink-0">
+      <div>
+        <p class="text-sm text-gray-600 flex flex-wrap gap-x-3">
+          {{ range $dates }}
+          <time data-book-club-end="{{ .Format "2006-01-02T15:04:05Z07:00" }}" datetime="{{ .Format "2006-01-02" }}">{{ .Format "January 2" }}</time>
+          {{ end }}
+        </p>
+        <h3 class="font-serif {{ if $.compact }}text-lg{{ else }}text-xl md:text-2xl{{ end }} font-bold text-sangha-navy mt-1">
+          <a class="underline" href="{{ if $.compact }}{{ "book-club/" | relURL }}{{ else }}{{ .url }}{{ end }}">{{ .title }}</a>
+        </h3>
+        <p class="text-sm text-gray-700 mt-1">by {{ .authors }}</p>
+      </div>
+    </div>
+  </section>
+  {{ end }}
+{{ end }}
+{{ $v := readFile "static/js/book-club.js" | md5 }}
+<script src="{{ "js/book-club.js" | relURL }}?v={{ $v }}" defer></script>

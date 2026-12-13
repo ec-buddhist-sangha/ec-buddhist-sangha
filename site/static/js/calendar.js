@@ -1384,7 +1384,7 @@
 
   function icsForSlot(slot, settings) {
     var link = absoluteAppUrl("calendar-item/", { slot: slot.id });
-    var title = slot.title || DEFAULT_TITLE;
+    var title = calendarSlotTitle(slot, DEFAULT_TITLE);
     var speaker = slot.speaker && slot.speaker.name ? " Bringing the talk: " + publicName(slot.speaker.name) + "." : "";
     var zoomLink = zoomLinkForSlot(slot, settings);
     var description = (slot.description || "") + speaker + (zoomLink ? " Zoom: " + zoomLink + "." : "") + " Signup: " + link;
@@ -1781,7 +1781,7 @@
     var signupUrl = appUrl("calendar-item/", { slot: slot.id });
     var attendUrl = appUrl("calendar-item/", { slot: slot.id, attend: "1" });
     var backupUrl = signupUrl + "#talk-backup-form";
-    var slotTitle = slot.title || "Calendar item";
+    var slotTitle = calendarSlotTitle(slot, "Calendar item");
     var slotDescription = slot.description || "";
     var backupTitle = backupTooltip(slot);
     var cardClasses = moved
@@ -2277,7 +2277,7 @@
       var canceled = slot.canceled;
       var moved = Boolean(slot.movedToDate);
       var isNext = slotInstanceKey(slot) === nextUpcomingSlotKey;
-      var slotTitle = slot.title || "Talk offering";
+      var slotTitle = calendarSlotTitle(slot, "Talk offering");
       var slotDescription = slot.description || "";
       var cardClasses = moved
         ? 'border-red-200 bg-red-50'
@@ -2335,16 +2335,13 @@
       var zoomLink = zoomLinkForSlot(slot, store);
       var bookClub = bookClubDetails(slot);
       if (bookClub) {
-        var reading = bookClub.reading;
+        var book = bookClub.book;
         return {
           date: displayShortDate(slot.date),
           title: title,
           titleHref: absoluteAppUrl("book-club/"),
           zoomHref: zoomLink,
-          actions: (reading ? [{
-            text: "Sutta: MN " + reading.n + " " + reading.title.replace(/^.*?\):\s*/, ""),
-            href: reading.reading
-          }] : [])
+          actions: book ? [{ text: book.title + " by " + book.authors, href: book.url }] : []
         };
       }
       if (isMeetingSlot(slot)) {
@@ -2861,13 +2858,28 @@
       '<details data-admin-section="recurrence-form" class="mt-5 rounded-xl border border-gray-200 bg-gray-50"' + (editingRule ? ' open' : '') + '>' +
         '<summary class="cursor-pointer list-none rounded-xl px-4 py-3 text-xs uppercase tracking-widest font-bold text-sangha-navy hover:bg-white">' + (editingRule ? 'Edit Recurring Meeting' : 'Create Recurring Meeting') + '</summary>' +
         '<div class="border-t border-gray-200">' +
-          renderRecurrenceForm(editingRule, store.settings) +
+          renderRecurrenceForm(editingRule, store.settings, store.slots) +
         '</div>' +
       '</details>' +
     '</section>';
   }
 
-  function renderRecurrenceForm(rule, settings) {
+  // Older series edits could discard unassigned meetings in a pushed-forward run.
+  // Offer only missing dates, keeping the original occurrence IDs for shared links.
+  function missingShiftedMeetings(rule, slots) {
+    if (!rule || rule.frequency !== "weekly" || !rule.active) return [];
+    var series = slots.filter(function (slot) { return slot.recurrenceId === rule.id; });
+    if (!series.some(function (slot) { return slot.movedFromDate || slot.movedToDate; })) return [];
+    return rule.skippedDates.filter(function (date) {
+      var previous = shiftDateByDays(date, -7);
+      return date >= dateKey(new Date()) && recurrenceMatchesDate(rule, parseDate(date)) &&
+        rule.skippedDates.includes(previous) &&
+        !series.some(function (slot) { return slot.date === date; }) &&
+        !slots.some(function (slot) { return slot.id === deterministicOccurrenceId(rule.id, previous); });
+    }).sort();
+  }
+
+  function renderRecurrenceForm(rule, settings, slots) {
     var isEditing = Boolean(rule);
     var itemType = rule ? rule.itemType : "talk";
     var frequency = rule ? rule.frequency : "weekly";
@@ -2888,6 +2900,10 @@
       textareaMarkup("Description", "description", false, rule ? rule.description : DEFAULT_DESCRIPTION) +
       locationControlMarkup(rule ? rule.location : settings.defaultLocation, rule ? rule.useDefaultLocation !== false : true, settings, rule ? rule.usePhysicalLocation !== false : true) +
       checkboxMarkup("useZoom", "Use Zoom", Boolean(rule && rule.useZoom), "Include the configured Zoom meeting link for generated items.") +
+      missingShiftedMeetings(rule, slots).map(function (date) {
+        return '<label class="text-sm text-sangha-navy"><input type="checkbox" name="restoreShifted" value="' +
+          escapeHtml(date) + '"> Restore shifted meeting on ' + escapeHtml(displayDate(date)) + '</label>';
+      }).join("") +
       '<div class="md:col-span-2"><button type="submit" class="w-full rounded-lg bg-sangha-navy px-4 py-3 text-xs uppercase tracking-widest font-bold text-white hover:bg-blue-900">' + (isEditing ? 'Save Recurring Meeting' : 'Create Recurring Meeting') + '</button></div>' +
     '</form>';
   }
@@ -2983,6 +2999,15 @@
             var previousRecurrence = store.recurrences[index];
             store.recurrences[index] = recurrence;
             applyRecurrenceEditToGeneratedSlots(store, previousRecurrence, recurrence);
+            var missing = missingShiftedMeetings(recurrence, store.slots);
+            form.querySelectorAll('[name="restoreShifted"]:checked').forEach(function (input) {
+              if (!missing.includes(input.value)) return;
+              var previous = shiftDateByDays(input.value, -7);
+              var restored = slotFromRecurrence(recurrence, previous);
+              restored.date = input.value;
+              restored.movedFromDate = previous;
+              store.slots.push(restored);
+            });
           }
           addCalendarHistory(store, "Updated recurring meeting", null, "Updated recurring meeting: " + recurrence.name + ".");
         } else {
@@ -3044,7 +3069,7 @@
   }
 
   function isFutureEmptyGeneratedSlot(slot) {
-    return isEmptyGeneratedSlot(slot) && !isPastSlot(slot);
+    return !slot.movedFromDate && isEmptyGeneratedSlot(slot) && !isPastSlot(slot);
   }
 
   function updateEmptyGeneratedSlotsForRecurrence(store, recurrence) {
@@ -3964,26 +3989,38 @@
     '</aside>';
   }
 
+  var bookClubData;
   function bookClubDetails(slot) {
+    if (!slot.recurrenceId || slot.canceled || slot.movedToDate) return null;
     var data = document.getElementById("calendar-book-club-data");
-    if (!data || slot.canceled) return null;
-    var club = JSON.parse(data.textContent);
-    if (!club.calendar_recurrence_id || slot.recurrenceId !== club.calendar_recurrence_id) return null;
-    var centralDate = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit"
-    });
-    var reading = club.meetings.find(function (meeting) {
-      return centralDate.format(new Date(meeting.start)) === slot.date;
-    });
-    return { reading: reading };
+    if (!data) return null;
+    if (!bookClubData) bookClubData = JSON.parse(data.textContent);
+    if (slot.recurrenceId !== bookClubData.calendar_recurrence_id) return null;
+    return {
+      book: bookClubData.books.find(function (book) { return book.dates.includes(slot.date); }),
+      reading: bookClubData.history[slot.date]
+    };
+  }
+
+  function calendarSlotTitle(slot, fallback) {
+    var details = bookClubDetails(slot);
+    var title = slot.title || fallback;
+    return details && details.book ? title + ": " + details.book.title : title;
   }
 
   function renderBookClubReading(slot) {
     var details = bookClubDetails(slot);
-    var reading = details && details.reading;
-    if (!reading) return "";
+    if (!details || (!details.book && !details.reading)) return "";
     var readingDate = parseDate(slot.date);
-    var title = MONTH_LABELS[readingDate.getMonth()] + " " + readingDate.getDate() + ": " + reading.title.replace(/^.*?\):\s*/, "") + " (MN " + reading.n + ")";
+    var date = MONTH_LABELS[readingDate.getMonth()] + " " + readingDate.getDate() + ": ";
+    if (details.book) {
+      return '<section class="mt-5 border-t border-gray-200 pt-5" aria-label="Book club reading">' +
+        '<h3 class="font-serif text-xl font-bold text-sangha-navy">' + date +
+          '<a class="underline" href="' + escapeHtml(details.book.url) + '">' + escapeHtml(details.book.title) + '</a></h3>' +
+        '<p class="text-gray-600 mt-2">by ' + escapeHtml(details.book.authors) + '</p></section>';
+    }
+    var reading = details.reading;
+    var title = date + reading.title + " (MN " + reading.n + ")";
     return '<section class="mt-5 border-t border-gray-200 pt-5" aria-label="Book club reading">' +
       '<h3 class="font-serif text-xl font-bold text-sangha-navy">' + escapeHtml(title) + '</h3>' +
       '<p class="text-sm text-gray-500 mt-2">' + escapeHtml(reading.pali) + '</p>' +

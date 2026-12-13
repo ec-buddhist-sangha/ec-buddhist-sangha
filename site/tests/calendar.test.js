@@ -222,7 +222,7 @@ test("hidden attendance setting removes public meeting attendance controls", () 
 
 test("book club calendar details use the shared reading schedule and Central meeting date", () => {
   const api = loadDomApi({ url: "http://127.0.0.1:1313/ec-buddhist-sangha/calendar-item/?slot=book-club" });
-  const club = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/mission_majjhima.json"), "utf8"));
+  const club = require("../data/book_club.json");
   const data = api.__document.createElement("script");
   data.id = "calendar-book-club-data";
   data.type = "application/json";
@@ -238,47 +238,54 @@ test("book club calendar details use the shared reading schedule and Central mee
   };
   let reading = render();
   assert.equal(reading.querySelector('h3').textContent, "November 12: All the Fermentations (MN 2)");
-  assert.equal(reading.querySelector('a').href, club.meetings[1].reading);
-  assert.equal(reading.querySelectorAll('a')[1].href, club.meetings[1].video);
-  const summerReading = club.meetings.find(m => m.start.startsWith("2027-07"));
-  const centralDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" });
-  reading = render({ date: centralDate.format(new Date(summerReading.start)) });
-  assert.equal(reading.querySelector('a').href, summerReading.reading);
+  assert.equal(reading.querySelector('a').href, club.history["2026-11-12"].reading);
+  assert.equal(reading.querySelectorAll('a')[1].href, club.history["2026-11-12"].video);
+  for (const day of [17, 24]) {
+    reading = render({ title: "Book club", date: "2026-12-" + day });
+    assert.equal(reading.querySelector('h3').textContent, "December " + day + ": Born to Flourish");
+    assert.equal(reading.querySelector('a').href, club.books[0].url);
+    assert.match(reading.textContent, /Richard J\. Davidson and Cortland Dahl/);
+    const ics = api.__root.querySelector('a[download]').href;
+    assert.match(decodeURIComponent(ics), /SUMMARY:Book club: Born to Flourish/);
+  }
+  assert.equal(render({ date: "2026-12-31", title: "Book club" }), null);
+  assert.doesNotMatch(decodeURIComponent(api.__root.querySelector('a[download]').href), /Born to Flourish/);
+  assert.equal(render({ date: "2026-12-24", canceled: true }), null);
   assert.equal(render({ recurrenceId: "another-club" }), null);
   assert.equal(render({ date: "2030-01-01" }), null);
   assert.equal(render({ canceled: true }), null);
   api.__window.close();
 });
 
-test("book club email places Zoom link beside the title and links the dated sutta", () => {
+test("book club email places Zoom link beside the title and links the selected book only on its dates", () => {
   const api = loadDomApi();
-  const club = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/mission_majjhima.json"), "utf8"));
+  const club = require("../data/book_club.json");
   const data = api.__document.createElement("script");
   data.id = "calendar-book-club-data";
   data.type = "application/json";
   data.textContent = JSON.stringify(club);
   api.__document.body.appendChild(data);
   const store = api.normalizeStore({ recurrences: [], settings: { zoomLink: club.zoom_url }, slots: [
-    { id: "book-club", itemType: "meeting", title: "Book club: Mission Majjhima", recurrenceId: club.calendar_recurrence_id, date: "2026-11-12", useZoom: true, signupsOpen: true },
-    { id: "other", itemType: "meeting", title: "Another meeting", date: "2026-11-13", signupsOpen: true }
+    { id: "book-club", itemType: "meeting", title: "Book club", recurrenceId: club.calendar_recurrence_id, date: "2026-12-17", useZoom: true, signupsOpen: true },
+    { id: "other", itemType: "meeting", title: "Another meeting", date: "2026-12-18", signupsOpen: true }
   ] });
   const preview = api.__document.createElement("div");
   preview.innerHTML = api.upcomingCalendarEmailHtml(store);
-  const row = Array.from(preview.querySelectorAll('p')).find(p => p.textContent.startsWith('Nov 12:'));
+  const row = Array.from(preview.querySelectorAll('p')).find(p => p.textContent.startsWith('Dec 17:'));
   const links = row.querySelectorAll('a');
-  assert.equal(row.textContent, "Nov 12: Book club: Mission Majjhima (Zoom link): Sutta: MN 2 All the Fermentations");
+  assert.equal(row.textContent, "Dec 17: Book club (Zoom link): Born to Flourish by Richard J. Davidson and Cortland Dahl");
   assert.equal(links[0].href, "http://127.0.0.1:1313/ec-buddhist-sangha/book-club/");
   assert.equal(links[1].textContent, "Zoom link");
   assert.equal(links[1].href, club.zoom_url);
-  assert.equal(links[2].href, club.meetings[1].reading);
+  assert.equal(links[2].href, club.books[0].url);
   const text = api.upcomingCalendarEmailText(store);
-  assert.match(text, /Sutta: MN 2 All the Fermentations \(https:\/\/suttacentral.net\/mn2\/en\/bodhi/);
+  assert.ok(text.includes(club.books[0].url));
   assert.equal(text.split(club.zoom_url).length - 1, 1);
-  assert.match(text, /Nov 13: Another meeting .*: meeting details/);
+  assert.match(text, /Dec 18: Another meeting .*: meeting details/);
   store.slots[0].useZoom = false;
   assert.doesNotMatch(api.upcomingCalendarEmailHtml(store), /Zoom link/);
-  store.slots[0].date = "2030-01-01";
-  assert.doesNotMatch(api.upcomingCalendarEmailText(store), /Sutta: MN/);
+  store.slots[0].date = "2026-12-31";
+  assert.doesNotMatch(api.upcomingCalendarEmailText(store), /Sutta: MN|Born to Flourish/);
   api.__window.close();
 });
 
@@ -479,6 +486,37 @@ test("admin push-forward button moves a recurring group with no confirmation whe
   assert.ok(store.slots.some((slot) => slot.date === "2026-06-02" && slot.movedToDate === "2026-06-09"));
   assert.equal(store.slots.some((slot) => slot.date === "2026-06-09" && slot.movedToDate === "2026-06-16"), false);
   assert.match(api.__root.textContent, /Schedule moved forward one week/);
+});
+
+test("series edits keep shifted meetings and restore only selected gaps with their original links", () => {
+  const api = loadDomApi();
+  const id = "weekly";
+  api.__setStore({
+    recurrences: [{ id, name: "Club", frequency: "weekly", startDate: "2026-06-02", itemType: "meeting",
+      active: true, title: "Club", useZoom: true, skippedDates: ["2026-06-02", "2026-06-09", "2026-06-16", "2026-06-23"] }],
+    slots: [{ id: "occ-weekly-2026-06-02", recurrenceId: id, date: "2026-06-09", movedFromDate: "2026-06-02",
+      generatedFromRecurrence: true, itemType: "meeting", signupsOpen: false }]
+  });
+  api.renderAdmin(api.__root, { year: 2026, month: 5, editRecurrenceId: id });
+  const form = api.__root.querySelector("#recurrence-form");
+  const gaps = [...form.querySelectorAll('[name="restoreShifted"]')];
+  assert.deepEqual(gaps.map(input => input.value), ["2026-06-16", "2026-06-23"]);
+  assert.ok(gaps.every(input => !input.checked));
+  gaps[0].click();
+  form.querySelector('[name="title"]').value = "Book club";
+  form.dispatchEvent(new api.__window.Event("submit", { bubbles: true, cancelable: true }));
+  const store = api.__getStore();
+  api.ensureRecurringSlots(store, 2026, 5);
+  for (const [date, old] of [["2026-06-09", "2026-06-02"], ["2026-06-16", "2026-06-09"]]) {
+    const rows = store.slots.filter(slot => slot.recurrenceId === id && slot.date === date);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, "Book club");
+    assert.equal(rows[0].id, "occ-weekly-" + old);
+    assert.equal(rows[0].movedFromDate, old);
+    assert.ok(rows[0].useZoom);
+  }
+  assert.ok(!store.slots.some(slot => slot.recurrenceId === id && slot.date === "2026-06-23"));
+  api.__window.close();
 });
 
 test("admin push-forward confirmation moves a recurring group when people are signed up", () => {

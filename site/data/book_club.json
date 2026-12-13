@@ -1,0 +1,53 @@
+{
+  "calendar_recurrence_id": "99c98661-4536-4eb4-b3a1-da9b63e0830b",
+  "zoom_url": "https://us02web.zoom.us/j/9333279943",
+  "books": [
+    {
+      "title": "Born to Flourish",
+      "authors": "Richard J. Davidson and Cortland Dahl",
+      "url": "https://www.simonandschuster.com/books/Born-to-Flourish/Richard-J-Davidson/9781668066232",
+      "cover": "images/born-to-flourish.jpg",
+      "dates": [
+        "2026-12-17",
+        "2026-12-24"
+      ]
+    }
+  ],
+  "history": {
+    "2026-11-05": {
+      "n": 1,
+      "title": "The Root Sequence",
+      "pali": "Mūlapariyāya Sutta",
+      "reading": "https://suttacentral.net/mn1/en/bodhi?lang=en&reference=none&highlight=false",
+      "video": "https://www.youtube.com/watch?v=E5DuqCGz3qE"
+    },
+    "2026-11-12": {
+      "n": 2,
+      "title": "All the Fermentations",
+      "pali": "Sabbāsava Sutta",
+      "reading": "https://suttacentral.net/mn2/en/bodhi?lang=en&reference=none&highlight=false",
+      "video": "https://www.youtube.com/watch?v=3sFneHhWYJA"
+    },
+    "2026-11-19": {
+      "n": 3,
+      "title": "Heirs in Dhamma",
+      "pali": "Dhammadāyāda Sutta",
+      "reading": "https://suttacentral.net/mn3/en/bodhi?lang=en",
+      "video": "https://www.youtube.com/watch?v=6u6dv9huKw0"
+    },
+    "2026-12-03": {
+      "n": 4,
+      "title": "Fear and Terror",
+      "pali": "Bhaya-bherava Sutta",
+      "reading": "https://suttacentral.net/mn4/en/bodhi?lang=en",
+      "video": "https://www.youtube.com/watch?v=KXKUFE1m9Xc"
+    },
+    "2026-12-10": {
+      "n": 5,
+      "title": "Without Blemishes",
+      "pali": "Anaṅgana Sutta",
+      "reading": "https://suttacentral.net/mn5/en/bodhi?lang=en",
+      "video": "https://www.youtube.com/watch?v=DUyThMcmrOE"
+    }
+  }
+}

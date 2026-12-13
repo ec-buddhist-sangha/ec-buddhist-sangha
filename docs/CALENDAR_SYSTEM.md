@@ -131,4 +131,6 @@ npm test
 
 Before deployment, test desktop and mobile rendering plus two independent browsers or devices. Both should resolve the same deterministic item ID and shared signup state.
 
-Calendar item descriptions automatically link explicit HTTP(S) URLs while escaping all HTML. The Mission Majjhima recurrence links to /book-club/; see [BOOK_CLUB.md](BOOK_CLUB.md).
+Calendar item descriptions automatically link explicit HTTP(S) URLs while escaping all HTML. The Book club recurrence links to /book-club/ and uses the [shared reading list](BOOK_CLUB.md).
+
+Editing a recurring meeting preserves dates that were pushed forward. If an earlier edit left gaps in a shifted weekly series, the recurring meeting editor offers unchecked restore options for missing dates. Select only dates known to be missing and save. Restored meetings use the series defaults and the preceding week's original link.
